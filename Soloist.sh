@@ -11,11 +11,37 @@ DEVICE="raspberry"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "==> Downloading latest Soloist release..."
+# Ensure root
+if [[ $EUID -ne 0 ]]; then
+    echo "Run with sudo: sudo update-soloist"
+    exit 1
+fi
+
+echo "==> Checking architecture..."
+
+if [[ "$(dpkg --print-architecture)" != "arm64" ]]; then
+    echo "ERROR: This release requires ARM64 Debian."
+    exit 1
+fi
+
+echo "==> Checking dependencies..."
+
+MISSING=()
+
+ldconfig -p | grep -q 'libatomic.so.1' || MISSING+=(libatomic1)
+command -v curl >/dev/null || MISSING+=(curl)
+
+if ((${#MISSING[@]})); then
+    echo "Installing missing packages: ${MISSING[*]}"
+    apt-get update
+    apt-get install -y "${MISSING[@]}"
+fi
+
+echo "==> Downloading latest Soloist..."
 
 curl -fL --retry 3 "$URL" -o "$TMP_DIR/soloist.tar.gz"
 
-echo "==> Extracting archive..."
+echo "==> Extracting..."
 
 mkdir "$TMP_DIR/extracted"
 tar -xzf "$TMP_DIR/soloist.tar.gz" -C "$TMP_DIR/extracted"
@@ -23,38 +49,37 @@ tar -xzf "$TMP_DIR/soloist.tar.gz" -C "$TMP_DIR/extracted"
 NEW_BINARY=$(find "$TMP_DIR/extracted" -type f -name soloist | head -n 1)
 
 if [[ -z "$NEW_BINARY" ]]; then
-    echo "ERROR: Soloist executable not found in archive."
+    echo "ERROR: Soloist executable not found."
     exit 1
 fi
 
 chmod +x "$NEW_BINARY"
 
-# Verify the downloaded executable before replacing the old one.
-"$NEW_BINARY" --help >/dev/null 2>&1 || true
+# Check shared libraries before replacing current binary.
+if ! ldd "$NEW_BINARY" | grep -q "not found"; then
+    echo "==> Dependencies OK"
+else
+    echo "ERROR: Missing shared libraries:"
+    ldd "$NEW_BINARY" | grep "not found"
+    exit 1
+fi
 
 echo "==> Installing Soloist..."
 
-sudo mkdir -p "$INSTALL_DIR"
-
-# Atomic replacement: existing binary remains intact until replacement.
-sudo install -m 755 "$NEW_BINARY" "$INSTALL_DIR/soloist.new"
-sudo mv -f "$INSTALL_DIR/soloist.new" "$BINARY"
+mkdir -p "$INSTALL_DIR"
+install -m 755 "$NEW_BINARY" "$INSTALL_DIR/soloist.new"
+mv -f "$INSTALL_DIR/soloist.new" "$BINARY"
 
 echo "==> Checking API key..."
 
-# Check whether setup-api-key has already been completed.
-# Adjust this check if Soloist stores its key elsewhere.
-if ! sudo test -f /root/.config/soloist/api-key &&
-   ! sudo test -f /opt/soloist/api-key; then
-
-    echo
-    echo "API key not found. Please configure it now:"
-    sudo "$BINARY" setup-api-key
+if [[ ! -f /root/.config/soloist/api-key && ! -f "$INSTALL_DIR/api-key" ]]; then
+    echo "API key not found. Configure it now:"
+    "$BINARY" setup-api-key
 fi
 
 echo "==> Configuring systemd..."
 
-sudo tee "$SERVICE" >/dev/null <<EOF
+cat > "$SERVICE" <<EOF
 [Unit]
 Description=Spotify Soloist
 After=network-online.target
@@ -72,16 +97,14 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
-echo "==> Enabling and restarting Soloist..."
+echo "==> Starting Soloist..."
 
-sudo systemctl daemon-reload
-sudo systemctl enable soloist
-sudo systemctl restart soloist
+systemctl daemon-reload
+systemctl enable soloist
+systemctl restart soloist
 
 echo
-echo "=================================="
-echo " Soloist successfully updated!"
-echo " Device: $DEVICE"
-echo "=================================="
-
-sudo systemctl --no-pager status soloist || true
+echo "Soloist updated successfully!"
+echo "Device name: $DEVICE"
+echo
+systemctl --no-pager status soloist || true
