@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"os/exec"
@@ -14,9 +15,13 @@ const (
 	stateFile = "/run/alsa-loop-stopped"
 )
 
-var playerServices = []string{"native-play.service", "raspotify.service"}
+var playerServices = []string{"native-play.service", "raspotify.service", "soloist.service"}
 
 var pcmDevices = []string{"/dev/snd/pcmC0D0p", "/dev/snd/pcmC0D0c"}
+
+type loopState struct {
+	Enabled bool `json:"enabled"`
+}
 
 func run(name string, args ...string) bool {
 	return exec.Command(name, args...).Run() == nil
@@ -80,30 +85,38 @@ func setRunning(enabled bool) bool {
 	return false
 }
 
+func writeJSON(w http.ResponseWriter, code int, body string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	w.Write([]byte(body))
+}
+
+func encodeState(w http.ResponseWriter, enabled bool) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(loopState{Enabled: enabled})
+}
+
+func methodNotAllowed(w http.ResponseWriter, allow string) {
+	w.Header().Set("Allow", allow)
+	writeJSON(w, http.StatusMethodNotAllowed, `{"error":"method not allowed"}`)
+}
+
 func handle(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
-	var running bool
-	switch path {
-	case "/status":
-		running = isRunning()
-	case "/toggle":
-		running = setRunning(!isRunning())
-	case "/on":
-		running = setRunning(true)
-	case "/off":
-		running = setRunning(false)
-	default:
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		w.Write([]byte(`{"error":"not found"}`))
+	if path != "/loop" {
+		writeJSON(w, http.StatusNotFound, `{"error":"not found"}`)
 		return
 	}
-	state := "false"
-	if running {
-		state = "true"
+	switch r.Method {
+	case http.MethodGet:
+		encodeState(w, isRunning())
+	case http.MethodPost:
+		encodeState(w, setRunning(true))
+	case http.MethodDelete:
+		encodeState(w, setRunning(false))
+	default:
+		methodNotAllowed(w, "GET, POST, DELETE")
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"running":` + state + `}`))
 }
 
 func main() {
