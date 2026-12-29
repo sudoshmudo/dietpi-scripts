@@ -17,6 +17,11 @@ then
 fi
 
 # install loopback service + toggle API
+if ! command -v fuser &> /dev/null
+then
+    apt-get install -y psmisc
+fi
+
 if [ -f ./Alsa/alsa-loop-api ]; then
     install -m 755 ./Alsa/alsa-loop-api /usr/local/bin/alsa-loop-api
 elif command -v go &> /dev/null; then
