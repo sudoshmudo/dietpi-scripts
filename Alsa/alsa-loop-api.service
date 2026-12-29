@@ -1,0 +1,10 @@
+[Unit]
+Description=ALSA loop toggle API
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/alsa-loop-api
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

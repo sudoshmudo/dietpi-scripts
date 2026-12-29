@@ -1,0 +1,13 @@
+[Unit]
+Description=ALSA loopback (ka6 in34 -> out12)
+After=sound.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/default/alsa-loop
+ExecStart=/usr/bin/alsaloop $ALSA_LOOP_ARGS
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

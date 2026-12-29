@@ -1,0 +1,1 @@
+ALSA_LOOP_ARGS=-C ka6_in34 -P ka6_out12 -c 2 -f S32_LE -r 48000 -t 20000
