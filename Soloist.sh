@@ -1,13 +1,13 @@
-
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$SCRIPT_DIR/Alsa/pipewire-setup.sh"
 
 URL="https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz"
 INSTALL_DIR="/opt/soloist"
 BINARY="$INSTALL_DIR/soloist"
 SERVICE="/etc/systemd/system/soloist.service"
-PIPEWIRE_SERVICE="/etc/systemd/system/soloist-pipewire.service"
-PIPEWIRE_RUNTIME_DIR="/run/soloist-pipewire"
 DEVICE="raspberry"
 
 TMP_DIR=$(mktemp -d)
@@ -29,27 +29,18 @@ fi
 echo "==> Checking dependencies..."
 
 MISSING=()
-PIPEWIRE_MISSING=0
 
 ldconfig -p | grep -F 'libatomic.so.1' >/dev/null || MISSING+=(libatomic1)
 command -v curl >/dev/null || MISSING+=(curl)
-command -v dbus-run-session >/dev/null || MISSING+=(dbus)
 
-if ! command -v pipewire >/dev/null || ! command -v wireplumber >/dev/null || ! ldconfig -p | grep -F 'libpipewire-0.3.so.0' >/dev/null; then
-    PIPEWIRE_MISSING=1
-fi
-
-if ((${#MISSING[@]})) || ((PIPEWIRE_MISSING)); then
+if ((${#MISSING[@]})); then
+    echo "Installing missing packages: ${MISSING[*]}"
     apt-get update
-    if ((${#MISSING[@]})); then
-        echo "Installing missing packages: ${MISSING[*]}"
-        apt-get install -y "${MISSING[@]}"
-    fi
-    if ((PIPEWIRE_MISSING)); then
-        echo "Installing PipeWire..."
-        apt-get install -y --no-install-recommends pipewire wireplumber
-    fi
+    apt-get install -y "${MISSING[@]}"
 fi
+
+echo "==> Checking PipeWire..."
+setup_pipewire
 
 echo "==> Downloading latest Soloist..."
 
@@ -94,27 +85,6 @@ fi
 
 echo "==> Configuring systemd..."
 
-cat > "$PIPEWIRE_SERVICE" <<EOF
-[Unit]
-Description=PipeWire for Spotify Soloist
-After=sound.target
-Before=soloist.service
-PartOf=soloist.service
-Wants=sound.target
-
-[Service]
-Type=simple
-Environment=XDG_RUNTIME_DIR=$PIPEWIRE_RUNTIME_DIR
-RuntimeDirectory=soloist-pipewire
-RuntimeDirectoryMode=0700
-ExecStart=/usr/bin/dbus-run-session -- /bin/sh -c '/usr/bin/pipewire & exec /usr/bin/wireplumber'
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
 cat > "$SERVICE" <<EOF
 [Unit]
 Description=Spotify Soloist
@@ -126,7 +96,7 @@ Type=simple
 User=root
 Environment=XDG_RUNTIME_DIR=$PIPEWIRE_RUNTIME_DIR
 WorkingDirectory=$INSTALL_DIR
-ExecStart=$BINARY --device-name $DEVICE
+ExecStart=$BINARY --device-name $DEVICE --initial-volume 100
 Restart=always
 RestartSec=5
 
@@ -137,6 +107,7 @@ EOF
 echo "==> Starting Soloist..."
 
 systemctl daemon-reload
+systemctl enable soloist-pipewire
 systemctl enable soloist
 systemctl restart soloist-pipewire
 systemctl restart soloist

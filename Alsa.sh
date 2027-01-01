@@ -2,6 +2,8 @@
 
 cd ~/git/dietpi-scripts
 
+. ./Alsa/pipewire-setup.sh
+
 # disable built-in audio card
 cp ./Alsa/alsa-blacklist.conf /etc/modprobe.d/alsa-blacklist.conf
 
@@ -37,9 +39,13 @@ cp ./Alsa/alsa-loop.default /etc/default/alsa-loop
 cp ./Alsa/alsa-loop.service /etc/systemd/system/alsa-loop.service
 cp ./Alsa/alsa-loop-api.service /etc/systemd/system/alsa-loop-api.service
 
+setup_pipewire
+
 systemctl daemon-reexec
 systemctl daemon-reload
 systemctl disable alsa-loop.service
 systemctl enable alsa-loop-api.service
+systemctl enable soloist-pipewire.service
 systemctl stop alsa-loop.service
+systemctl restart soloist-pipewire.service
 systemctl restart alsa-loop-api.service

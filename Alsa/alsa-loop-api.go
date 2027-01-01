@@ -10,9 +10,11 @@ import (
 )
 
 const (
-	service   = "alsa-loop.service"
-	addr      = ":8420"
-	stateFile = "/run/alsa-loop-stopped"
+	service         = "alsa-loop.service"
+	pipewireService = "soloist-pipewire.service"
+	pipewireSocket  = "/run/soloist-pipewire/pipewire-0"
+	addr            = ":8420"
+	stateFile       = "/run/alsa-loop-stopped"
 )
 
 var playerServices = []string{"native-play.service", "soloist.service"}
@@ -47,9 +49,24 @@ func stopPlayers() {
 	run("pkill", "-9", "-x", "mpv")
 	args := append([]string{"-k", "-9"}, pcmDevices...)
 	run("fuser", args...)
+	if unitActive(pipewireService) {
+		run("systemctl", "stop", pipewireService)
+	}
+}
+
+func waitForPipeWire() {
+	for i := 0; i < 50; i++ {
+		if _, err := os.Stat(pipewireSocket); err == nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func startPlayers() {
+	run("systemctl", "start", pipewireService)
+	waitForPipeWire()
+
 	data, err := os.ReadFile(stateFile)
 	if err != nil {
 		return

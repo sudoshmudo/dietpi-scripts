@@ -1,6 +1,7 @@
 [Unit]
 Description=Native Play service
-After=network.target
+After=network.target soloist-pipewire.service
+Wants=soloist-pipewire.service
 
 [Service]
 WorkingDirectory=/root/git/native-play
@@ -8,6 +9,7 @@ ExecStart=python3 main.py
 Restart=always
 Environment=HOME=/root
 Environment=PYTHONUNBUFFERED=1
+Environment=XDG_RUNTIME_DIR=/run/soloist-pipewire
 
 [Install]
 WantedBy=multi-user.target

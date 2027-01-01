@@ -30,8 +30,11 @@ else
 fi
 
 cd ~/git/dietpi-scripts
+cp ./main.py ~/git/native-play/main.py
 cp ./NativePlay/native-play.service /etc/systemd/system/native-play.service
 systemctl daemon-reexec
 systemctl daemon-reload
+systemctl enable soloist-pipewire.service
 systemctl enable native-play.service
+systemctl restart soloist-pipewire.service
 systemctl restart native-play.service
