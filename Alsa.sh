@@ -39,5 +39,7 @@ cp ./Alsa/alsa-loop-api.service /etc/systemd/system/alsa-loop-api.service
 
 systemctl daemon-reexec
 systemctl daemon-reload
-systemctl enable alsa-loop.service alsa-loop-api.service
-systemctl restart alsa-loop.service alsa-loop-api.service
+systemctl disable alsa-loop.service
+systemctl enable alsa-loop-api.service
+systemctl stop alsa-loop.service
+systemctl restart alsa-loop-api.service

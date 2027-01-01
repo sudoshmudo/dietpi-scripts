@@ -15,7 +15,7 @@ const (
 	stateFile = "/run/alsa-loop-stopped"
 )
 
-var playerServices = []string{"native-play.service", "raspotify.service", "soloist.service"}
+var playerServices = []string{"native-play.service", "soloist.service"}
 
 var pcmDevices = []string{"/dev/snd/pcmC0D0p", "/dev/snd/pcmC0D0c"}
 
@@ -120,6 +120,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	setRunning(false)
 	http.HandleFunc("/", handle)
 	http.ListenAndServe(addr, nil)
 }
