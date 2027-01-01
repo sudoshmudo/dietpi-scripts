@@ -22,6 +22,7 @@ Environment=XDG_RUNTIME_DIR=$PIPEWIRE_RUNTIME_DIR
 RuntimeDirectory=soloist-pipewire
 RuntimeDirectoryMode=0700
 ExecStart=/usr/bin/dbus-run-session -- /bin/sh -c '/usr/bin/pipewire & exec /usr/bin/wireplumber'
+ExecStartPost=-/usr/bin/timeout 10 /bin/sh -c 'until /usr/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 1.0 2>/dev/null; do sleep 0.1; done'
 Restart=always
 RestartSec=5
 
