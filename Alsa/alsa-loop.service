@@ -6,6 +6,16 @@ StartLimitIntervalSec=0
 [Service]
 EnvironmentFile=/etc/default/alsa-loop
 ExecStart=/usr/bin/alsaloop $ALSA_LOOP_ARGS
+Nice=-20
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=90
+LimitRTPRIO=99
+IOSchedulingClass=realtime
+IOSchedulingPriority=0
+MemorySwapMax=0
+MemoryLock=infinity
+LimitMEMLOCK=infinity
+OOMScoreAdjust=-1000
 Restart=on-failure
 RestartSec=5
 
